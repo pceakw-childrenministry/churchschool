@@ -1,6 +1,6 @@
 /* Service worker: caches the app shell so the home-screen app opens instantly
    and shows a friendly offline page. The Apps Script content itself is live. */
-const CACHE = 'churchschool-shell-v1';
+const CACHE = 'churchschool-shell-v2';
 const SHELL = [
   './', './index.html', './offline.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
@@ -25,7 +25,7 @@ self.addEventListener('fetch', (e) => {
   // Page loads: network first, offline page if the network is down
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req).then((res) => {
+      fetch(req.url, { cache: 'no-cache' }).then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(req, copy));
         return res;

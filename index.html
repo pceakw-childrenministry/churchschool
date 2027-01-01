@@ -387,6 +387,11 @@ body.kb #install{display:none}
       <button id="top-out" class="hidden" onclick="logout()">Log out</button>
     </div>
     <main class="main">
+      <div class="card news hidden" id="ios-hop">
+        <h3>Keyboard not showing?</h3>
+        <p class="sub">iPhones have trouble typing on this Google address. Open the iPhone version instead.</p>
+        <a class="btn p w" href="https://pceakw-childrenministry.github.io/churchschool/" target="_top">Open the iPhone version</a>
+      </div>
 
       <!-- HOME -->
       <section class="view on" id="v-home">
@@ -810,19 +815,24 @@ function deliverFile(name,mime,text){
   }catch(e){}
   dl();
 }
-/* Keeps the fixed menu and save bar out of the way while the keyboard is open (they jump and lag on iPhone otherwise). */
+/* Hides the fixed menu and save bar only while a keyboard is really on screen. A focused box is not enough: on iPhone a box
+   can stay focused with no keyboard, which used to leave the menu hidden and the person unable to change tabs. */
+const isField=a=>!!(a&&a.matches&&a.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=button]),textarea'));
 (function(){
-  const sel='input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=button]),textarea';
-  let t;
-  document.addEventListener('focusin',e=>{if(e.target&&e.target.matches&&e.target.matches(sel)){clearTimeout(t);document.body.classList.add('kb')}});
-  document.addEventListener('focusout',()=>{clearTimeout(t);t=setTimeout(()=>{const a=document.activeElement;if(!(a&&a.matches&&a.matches(sel)))document.body.classList.remove('kb')},150)});
+  const vv=window.visualViewport;
+  function sync(){
+    const open=!!vv&&isField(document.activeElement)&&window.innerHeight-vv.height*vv.scale>150;
+    document.body.classList.toggle('kb',open);
+  }
+  if(vv)vv.addEventListener('resize',sync);
+  ['focusin','focusout'].forEach(ev=>document.addEventListener(ev,()=>setTimeout(sync,300)));
+  window.addEventListener('pageshow',sync);
 })();
 /* iPhone keyboard. This page runs inside Google's frames, where Safari can leave a box "focused" with a keyboard that
    is missing or ignores typing. So: (1) code never focuses a text box on iPhone, the person's tap does it; (2) a box that
-   gets hidden gives up the keyboard. Computers are unchanged. The lasting fix is to host this page outside Apps Script (API_URL). */
+   that gets hidden gives up the keyboard. Computers are unchanged. The lasting fix is to open the GitHub Pages copy (PAGES_URL). */
 function focusField(el){if(el&&!IS_IOS)el.focus()}
 if(IS_IOS){
-  const isField=a=>a&&a.matches&&a.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=button]),textarea');
   new MutationObserver(()=>{const a=document.activeElement;if(isField(a)&&!a.getClientRects().length)a.blur()})
     .observe(document.body,{subtree:true,attributes:true,attributeFilter:['class']});
 }
@@ -867,6 +877,9 @@ document.addEventListener('keydown',e=>{
     if(e.shiftKey&&x===a){e.preventDefault();b.focus()}else if(!e.shiftKey&&x===b){e.preventDefault();a.focus()}}
 },true);
 
+/* Shown only to iPhones and iPads that opened the Apps Script (script.google.com) address. */
+if(IS_IOS&&window.google&&google.script)$('#ios-hop').classList.remove('hidden');
+
 /* navigation */
 const nav=cls=>TABS.map(([id,l])=>`<button class="nav" data-t="${id}" onclick="setTab('${id}')"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[id]}</svg><span>${l}</span></button>`).join('');
 $('#side').innerHTML=`<div class="brand"><span class="lg"><img class="logo" alt=""></span><div><b>Church School</b><small>PCEA Kasarani West</small></div></div>${nav()}<button class="nav out hidden" id="side-out" onclick="logout()"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Log out</span></button>`;
@@ -876,6 +889,8 @@ $('#n-class').innerHTML=CLASSES.map(c=>`<option>${c}</option>`).join('');
 
 const bg=e=>{if(!e.dataset.bg){e.dataset.bg=1;e.style.backgroundImage='url("'+IMG[e.dataset.img]+'")'}};
 function setTab(id){
+  if(isField(document.activeElement))document.activeElement.blur();   // changing tabs always closes the keyboard
+  document.body.classList.remove('kb');
   S.tab=id;const nid=id==='calendar'?'resources':id;   // the calendar page belongs to Resources in the menu
   $$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+id));
   $$('.nav[data-t]').forEach(n=>n.toggleAttribute('aria-current',n.dataset.t===nid)||(n.removeAttribute('aria-current')));
@@ -1934,7 +1949,8 @@ try { localStorage.setItem(dismissedKey, '1'); } catch (e) {}
 
 function show(html) { txt.innerHTML = html; if (!standalone && !dismissed()) setTimeout(function () { box.classList.add('show'); }, 2500); }
 
-if (!standalone) {
+// No install prompt on the Apps Script address: it would put the problem page on the home screen.
+if (!standalone && !(window.google && google.script)) {
 if (isIOS) {
 show('<strong>Install this app</strong><br>Tap <span class="ios-ico"></span> <strong>Share</strong>, then ' +
 '<strong>Add to Home Screen</strong>.');
