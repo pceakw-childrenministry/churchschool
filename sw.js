@@ -1,6 +1,6 @@
 /* Service worker: caches the app shell so the home-screen app opens instantly
    and shows a friendly offline page. The Apps Script content itself is live. */
-const CACHE = 'churchschool-shell-v3';
+const CACHE = 'churchschool-shell-v4';
 const SHELL = [
   './', './index.html', './offline.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'

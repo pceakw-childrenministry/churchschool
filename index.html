@@ -504,9 +504,8 @@ body.kb #install{display:none}
 
           <div id="tp-enrol" class="hidden">
             <div class="banner slim" data-img="smile"><h3>Welcome a new child</h3><p>Fill in the form to enrol a learner. They appear in your list once you refresh it.</p></div>
-            <div class="card hidden" id="enrol-open-box"><h3>Enrol a learner</h3><p class="sub">The form opens in a new tab, so your keyboard works properly. When you are done, come back here and tap Refresh list.</p><a class="btn g w" id="enrol-open" href="#" target="_blank" rel="noopener">Open the enrolment form</a></div>
             <iframe id="enrol-frame" class="hidden" src="about:blank" title="Learner enrolment form"></iframe>
-            <p class="muted" id="enrol-note" style="margin-top:10px;font-size:.85rem">Form not loading? <a id="enrol-link" href="#" target="_blank" rel="noopener" style="color:var(--flame)">Open it in a new tab</a>. New learners appear in your list after you refresh it.</p>
+            <p class="muted" id="enrol-note" style="margin-top:10px;font-size:.85rem">Type in the form with your phone’s keyboard. If the form does not load, asks you to sign in, or no keyboard appears, <a id="enrol-link" href="#" target="_blank" rel="noopener" style="color:var(--flame)">open it in the browser</a>. New learners appear in your list after you tap Refresh list.</p>
           </div>
         </div>
       </section>
@@ -821,7 +820,8 @@ const isField=a=>!!(a&&a.matches&&a.matches('input:not([type=checkbox]):not([typ
 (function(){
   const vv=window.visualViewport;
   function sync(){
-    const open=!!vv&&isField(document.activeElement)&&window.innerHeight-vv.height*vv.scale>150;
+    const a=document.activeElement;
+    const open=!!vv&&(isField(a)||!!a&&a.id==='enrol-frame')&&window.innerHeight-vv.height*vv.scale>150;
     document.body.classList.toggle('kb',open);
   }
   if(vv)vv.addEventListener('resize',sync);
@@ -1206,12 +1206,11 @@ async function showForm(){
   let u=formUrls[c];
   if(u===undefined){try{u=await gs('getEnrolmentFormUrl',c)||''}catch(e){u=''}formUrls[c]=u}
   if(!S.cls||S.cls.congregation!==c)return;
-  $('#enrol-link').href=u||'#';$('#enrol-open').href=u||'#';
-  $('#enrol-open-box').classList.toggle('hidden',!(IS_IOS&&u));
-  $('#enrol-frame').classList.toggle('hidden',IS_IOS||!u);
-  $('#enrol-note').classList.toggle('hidden',IS_IOS);
+  $('#enrol-link').href=u||'#';
+  $('#enrol-frame').classList.toggle('hidden',!u);
+  $('#enrol-note').classList.toggle('hidden',!u);
   if(!u){toast('The enrolment form for '+c+' is not set up yet.','error');return}
-  if(!IS_IOS&&S.formFor!==c){S.formFor=c;$('#enrol-frame').src=u+(u.indexOf('?')>=0?'&':'?')+'embedded=true'}
+  if(S.formFor!==c){S.formFor=c;$('#enrol-frame').src=u+(u.indexOf('?')>=0?'&':'?')+'embedded=true'}
 }
 function tview(v){
   $('#tp-reg').classList.toggle('hidden',v!=='reg');$('#tp-off').classList.toggle('hidden',v!=='off');$('#tp-enrol').classList.toggle('hidden',v!=='enrol');
@@ -1971,24 +1970,22 @@ addEventListener('appinstalled', function () { box.classList.remove('show'); });
 /* ===== in-app keyboard (phones and tablets) ===== */
 #ik{position:fixed;left:0;right:0;bottom:0;z-index:115;background:#E7E2F5;border-top:1px solid var(--line);box-shadow:0 -6px 20px #0002;padding:6px 4px calc(6px + var(--safe));touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #ik .in{max-width:640px;margin:0 auto}
-#ik .pv{background:#fff;border-radius:8px;padding:6px 10px;margin:0 2px 6px;font-size:16px;white-space:nowrap;overflow:hidden;min-height:37px;display:flex}
-#ik .pv span{white-space:pre}
-#ik .pv .pre{overflow:hidden;display:flex;justify-content:flex-end;min-width:0;flex:0 1 auto}
-#ik .pv .cur{flex:none;width:2px;background:var(--flame);margin:2px 0}
-#ik .pv .ph{color:var(--muted);overflow:hidden}
+#ik .menu{position:absolute;left:4px;bottom:calc(100% + 6px);display:flex;flex-direction:column;gap:4px;min-width:220px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0004}
+#ik .menu button{flex:none;width:100%;text-align:left;padding:0 14px;font-size:.95rem;font-weight:600;box-shadow:none}
 #ik .r{display:flex;gap:4px;margin-top:6px;justify-content:center}
 #ik button{flex:1 1 0;min-width:0;height:44px;border:0;border-radius:7px;background:#fff;font-size:1.15rem;padding:0;box-shadow:0 1px 0 #0003;touch-action:none}
 #ik button:active,#ik button.hit{background:var(--sun)}
 #ik button.f{background:#CFC7E8;font-size:.85rem;font-weight:700}
 #ik button.f.on,#ik button.go{background:var(--indigo);color:#fff}
-#ik button.w15{flex-grow:1.5}#ik button.w2{flex-grow:2}#ik button.w4{flex-grow:4}
+#ik button.w15{flex-grow:1.5}#ik button.w4{flex-grow:4}
+#ik button.go{font-size:.95rem}
 #ik.num .in{max-width:360px}#ik.num button{height:48px;font-size:1.3rem}#ik.num button.f{font-size:.9rem}
 body.ik-open .bnav,body.ik-open .savebar,body.ik-open #install{display:none}
 body.ik-open .main{padding-bottom:calc(var(--ikh) + 24px)}
 body.ik-open .modal{padding-bottom:var(--ikh)}
 .ik-toggle{display:none;margin:14px auto 0}
 .ik-touch .ik-toggle{display:inline-flex}
-@media(max-height:480px){#ik button,#ik.num button{height:32px}#ik .r{margin-top:4px}#ik .pv{min-height:30px;padding:3px 10px;margin-bottom:3px}}
+@media(max-height:480px){#ik button,#ik.num button{height:32px}#ik .r{margin-top:4px}#ik .menu button{height:38px}}
 </style>
 <script>
 /* ===== in-app keyboard =====
@@ -1998,16 +1995,15 @@ body.ik-open .modal{padding-bottom:var(--ikh)}
 (function(){
   if(!(IS_IOS||/Android/i.test(navigator.userAgent)))return;
   document.documentElement.classList.add('ik-touch');
-  const KEY='cs_native_kb';
   const SEL='input:not([type]),input[type=text],input[type=password],input[type=email],input[type=search],input[type=number],input[type=url],input[type=tel],textarea';
-  let native=false;try{native=localStorage.getItem(KEY)==='1'}catch(e){}
-  let el=null,pos=0,mode='abc',shift=false,manual=false,reveal=false,dirty=false,rep=0;
+  let native=false;   // the app keyboard is the main one: every fresh start of the app begins with it
+  let el=null,pos=0,mode='abc',shift=false,manual=false,reveal=false,menu=false,dirty=false,rep=0;
 
   const box=document.createElement('div');
   box.id='ik';box.className='hidden';box.setAttribute('role','group');box.setAttribute('aria-label','App keyboard');
-  box.innerHTML='<div class="in"><div class="pv" aria-hidden="true"></div><div class="keys"></div></div>';
+  box.innerHTML='<div class="in"><div class="keys"></div></div>';
   document.body.appendChild(box);
-  const pv=box.querySelector('.pv'),keys=box.querySelector('.keys');
+  const keys=box.querySelector('.keys');
 
   /* remember each box's own settings so they can be put back */
   function prep(f){
@@ -2029,10 +2025,10 @@ body.ik-open .modal{padding-bottom:var(--ikh)}
   const mine=f=>f&&f.dataset&&f.dataset.ik!==undefined&&!f.disabled&&!f.readOnly;
 
   const isNum=()=>el.dataset.ikMode==='numeric'||el.dataset.ikMode==='decimal'||el.dataset.ikType==='number';
-  const isSecret=()=>el.type==='password';
+  const isSecret=()=>el.dataset.ikType==='password';
   function capMode(){
     const a=el.getAttribute('autocapitalize');
-    if(a==='off'||['password','email','url','search'].includes(el.type))return '';
+    if(a==='off'||['password','email','url','search'].includes(el.dataset.ikType))return '';
     return a==='words'||/name|venue/.test(el.id)?'words':'sentences';
   }
   function autoShift(){
@@ -2056,10 +2052,10 @@ body.ik-open .modal{padding-bottom:var(--ikh)}
     const num=isNum();
     box.classList.toggle('num',num);
     let h='';
+    const dots=B('menu','⋮','f','Keyboard options'),enter=B('go',goLabel(),'go w15');
     if(num){
-      const dec=el.dataset.ikMode==='decimal';
       h=row(chars('123'))+row(chars('456'))+row(chars('789'))
-        +row([dec?B('.'):B('hide','Close','f'),B('0'),B('del','⌫','f','Delete')]);
+        +row([dots,...(el.dataset.ikMode==='decimal'?[B('.')]:[]),B('0'),B('del','⌫','f','Delete'),enter]);
     }else{
       if(mode==='abc'){
         const t=s=>chars(shift?s.toUpperCase():s);
@@ -2072,33 +2068,25 @@ body.ik-open .modal{padding-bottom:var(--ikh)}
         h=row(chars('1234567890'))+row(chars('[]{}<>\\'))+row(chars('€£¥•’“”…'))
           +row([B('sym','?123','f w15'),...chars('.,?!'),B('del','⌫','f w15','Delete')]);
       }
-      const mail=el.type==='email'||el.type==='url';
-      h+=row([B(mode==='abc'?'sym':'abc',mode==='abc'?'?123':'ABC','f w15'),
-        ...(mail?[B('@'),B('.'),B('.com','.com','w15')]:[B(',')]),
-        B(' ','space','w4'),...(mail?[]:[B('.')])]);
+      const mail=el.type==='email'||el.type==='url'||el.dataset.ikType==='email'||el.dataset.ikType==='url';
+      h+=row([B(mode==='abc'?'sym':'abc',mode==='abc'?'?123':'ABC','f w15'),dots,
+        ...(mail?[B('@')]:[B(',')]),B(' ','space','w4'),B('.'),
+        ...(mail?[B('.com','.com','w15')]:[]),enter]);
     }
-    const pick=!num||el.dataset.ikMode!=='decimal';
-    h+=row([B('left','◀','f','Move left'),B('right','▶','f','Move right'),
-      ...(isSecret()?[B('eye',reveal?'Hide':'Show','f w15')]:[]),
-      ...(num&&!pick?[B('hide','Close','f w15')]:[]),
-      B('native','Phone keyboard','f w2'),B('go',goLabel(),'go w15')]);
+    if(menu)h+='<div class="menu">'
+      +(isSecret()?B('eye',reveal?'Hide what I typed':'Show what I typed','f'):'')
+      +B('native','Use the phone keyboard','f')+B('hide','Close keyboard','f')+'</div>';
     keys.innerHTML=h;
-    preview();
     size();
-  }
-  function preview(){
-    const v=el.value,show=isSecret()&&!reveal?'•'.repeat(v.length):v.replace(/\n/g,'↵');
-    pv.innerHTML=v?'<span class="pre"><span>'+esc(show.slice(0,pos))+'</span></span><span class="cur"></span><span>'+esc(show.slice(pos))+'</span>'
-      :'<span class="cur"></span><span class="ph">'+esc(el.placeholder||'')+'</span>';
   }
   function size(){document.body.style.setProperty('--ikh',box.offsetHeight+'px')}
   function caret(){try{el.setSelectionRange(pos,pos)}catch(e){}}     // email boxes do not support a caret position
 
   function open(f){
     if(native||!mine(f))return;
-    if(el===f){let s=null;try{s=f.selectionStart}catch(e){}if(s!=null){pos=s;preview()}return}
-    commit();
-    el=f;mode='abc';manual=false;reveal=false;
+    if(el===f){let s=null;try{s=f.selectionStart}catch(e){}if(s!=null)pos=s;menu=false;autoShift();draw();return}
+    commit();mask();
+    el=f;mode='abc';manual=false;reveal=false;menu=false;
     let s=null;try{s=f.selectionStart}catch(e){}
     pos=s==null||s===0?f.value.length:s;
     autoShift();
@@ -2107,9 +2095,10 @@ body.ik-open .modal{padding-bottom:var(--ikh)}
     setTimeout(()=>{if(el===f){f.style.scrollMarginBottom=box.offsetHeight+'px';f.scrollIntoView({block:'center'})}},60);
   }
   function commit(){if(el&&dirty){dirty=false;el.dispatchEvent(new Event('change',{bubbles:true}))}}
+  function mask(){if(el&&isSecret())el.type='password'}   // a shown password is hidden again
   function close(){
     if(!el)return;
-    const f=el;commit();el=null;
+    mask();const f=el;commit();el=null;
     box.classList.add('hidden');document.body.classList.remove('ik-open');
     if(document.activeElement===f)f.blur();
   }
@@ -2146,7 +2135,6 @@ body.ik-open .modal{padding-bottom:var(--ikh)}
   }
   function setNative(on){
     const f=el;close();native=on;
-    try{localStorage.setItem(KEY,on?'1':'0')}catch(e){}
     document.querySelectorAll('[data-ik]').forEach(on?restore:apply);
     label();
     toast(on?'Phone keyboard on. Tap the box again.':'App keyboard on. Tap a box to type.');
@@ -2157,10 +2145,11 @@ body.ik-open .modal{padding-bottom:var(--ikh)}
     if(k==='go')return go();
     if(k==='hide')return close();
     if(k==='native')return setNative(true);
+    if(k==='menu'){menu=!menu;return draw()}
+    menu=false;
     if(k==='shift'){shift=!shift;manual=true}
     else if(k==='abc'||k==='sym'||k==='more')mode=k;
-    else if(k==='eye')reveal=!reveal;
-    else if(k==='left'||k==='right'){pos=Math.max(0,Math.min(el.value.length,pos+(k==='left'?-1:1)));manual=false;caret();autoShift()}
+    else if(k==='eye'){reveal=!reveal;el.type=reveal?'text':'password';caret()}
     else return type(k);
     draw();
   }
@@ -2169,9 +2158,10 @@ body.ik-open .modal{padding-bottom:var(--ikh)}
   const stop=()=>{clearTimeout(rep);rep=0};
   box.addEventListener('pointerdown',e=>{
     e.preventDefault();stop();
-    const b=e.target.closest('button');if(!b)return;
+    const b=e.target.closest('button');
+    if(!b){if(menu&&!e.target.closest('.menu')){menu=false;draw()}return}
     const k=b.dataset.k;
-    if(k==='go'||k==='hide'||k==='native')return;   // these act on release, so the tap cannot land on what is underneath
+    if(['go','hide','native','eye','menu'].includes(k))return;   // these act on release, so the tap cannot land on what is underneath
     press(k);
     if(k==='del'){const again=()=>{if(el){del();rep=setTimeout(again,80)}};rep=setTimeout(again,450)}
   });
@@ -2179,7 +2169,7 @@ body.ik-open .modal{padding-bottom:var(--ikh)}
   box.addEventListener('mousedown',e=>e.preventDefault());
   box.addEventListener('click',e=>{
     e.preventDefault();
-    const b=e.target.closest('button');if(b&&['go','hide','native'].includes(b.dataset.k))press(b.dataset.k);
+    const b=e.target.closest('button');if(b&&['go','hide','native','eye','menu'].includes(b.dataset.k))press(b.dataset.k);
   });
 
   document.addEventListener('focusin',e=>{if(e.target.matches&&e.target.matches(SEL)){prep(e.target);open(e.target)}});
@@ -2197,9 +2187,10 @@ body.ik-open .modal{padding-bottom:var(--ikh)}
   new MutationObserver(list=>{
     if(list.some(m=>m.type==='childList'&&!box.contains(m.target)))scan();
     if(el&&(!el.isConnected||!el.getClientRects().length))close();
-    if(el&&!box.contains(list[0].target))preview();
   }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
   window.addEventListener('resize',()=>{if(el)size()});
+  /* a tap inside the enrolment form (another site's frame) hands typing to the phone's keyboard, so put this one away */
+  window.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement&&document.activeElement.tagName==='IFRAME')close()},0));
 
   /* on/off button on the two sign-in screens */
   const toggles=['#t-auth .auth','#a-auth .auth'].map(s=>{
