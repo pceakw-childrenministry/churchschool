@@ -1967,5 +1967,248 @@ if (b) { b.style.display = ''; b.onclick = function () { deferred.prompt(); defe
 addEventListener('appinstalled', function () { box.classList.remove('show'); });
 })();
 </script>
+<style>
+/* ===== in-app keyboard (phones and tablets) ===== */
+#ik{position:fixed;left:0;right:0;bottom:0;z-index:115;background:#E7E2F5;border-top:1px solid var(--line);box-shadow:0 -6px 20px #0002;padding:6px 4px calc(6px + var(--safe));touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#ik .in{max-width:640px;margin:0 auto}
+#ik .pv{background:#fff;border-radius:8px;padding:6px 10px;margin:0 2px 6px;font-size:16px;white-space:nowrap;overflow:hidden;min-height:37px;display:flex}
+#ik .pv span{white-space:pre}
+#ik .pv .pre{overflow:hidden;display:flex;justify-content:flex-end;min-width:0;flex:0 1 auto}
+#ik .pv .cur{flex:none;width:2px;background:var(--flame);margin:2px 0}
+#ik .pv .ph{color:var(--muted);overflow:hidden}
+#ik .r{display:flex;gap:4px;margin-top:6px;justify-content:center}
+#ik button{flex:1 1 0;min-width:0;height:44px;border:0;border-radius:7px;background:#fff;font-size:1.15rem;padding:0;box-shadow:0 1px 0 #0003;touch-action:none}
+#ik button:active,#ik button.hit{background:var(--sun)}
+#ik button.f{background:#CFC7E8;font-size:.85rem;font-weight:700}
+#ik button.f.on,#ik button.go{background:var(--indigo);color:#fff}
+#ik button.w15{flex-grow:1.5}#ik button.w2{flex-grow:2}#ik button.w4{flex-grow:4}
+#ik.num .in{max-width:360px}#ik.num button{height:48px;font-size:1.3rem}#ik.num button.f{font-size:.9rem}
+body.ik-open .bnav,body.ik-open .savebar,body.ik-open #install{display:none}
+body.ik-open .main{padding-bottom:calc(var(--ikh) + 24px)}
+body.ik-open .modal{padding-bottom:var(--ikh)}
+.ik-toggle{display:none;margin:14px auto 0}
+.ik-touch .ik-toggle{display:inline-flex}
+@media(max-height:480px){#ik button,#ik.num button{height:32px}#ik .r{margin-top:4px}#ik .pv{min-height:30px;padding:3px 10px;margin-bottom:3px}}
+</style>
+<script>
+/* ===== in-app keyboard =====
+   On iPhone, iPad and Android the app draws its own keyboard and types into the boxes itself, so sign-in does not depend on
+   the phone's keyboard appearing. inputmode="none" asks the phone to keep its own keyboard away. Date, time, list and tick
+   boxes keep the phone's pickers. The "Phone keyboard" key switches back, and the choice is remembered on that device. */
+(function(){
+  if(!(IS_IOS||/Android/i.test(navigator.userAgent)))return;
+  document.documentElement.classList.add('ik-touch');
+  const KEY='cs_native_kb';
+  const SEL='input:not([type]),input[type=text],input[type=password],input[type=email],input[type=search],input[type=number],input[type=url],input[type=tel],textarea';
+  let native=false;try{native=localStorage.getItem(KEY)==='1'}catch(e){}
+  let el=null,pos=0,mode='abc',shift=false,manual=false,reveal=false,dirty=false,rep=0;
+
+  const box=document.createElement('div');
+  box.id='ik';box.className='hidden';box.setAttribute('role','group');box.setAttribute('aria-label','App keyboard');
+  box.innerHTML='<div class="in"><div class="pv" aria-hidden="true"></div><div class="keys"></div></div>';
+  document.body.appendChild(box);
+  const pv=box.querySelector('.pv'),keys=box.querySelector('.keys');
+
+  /* remember each box's own settings so they can be put back */
+  function prep(f){
+    if(f.dataset.ik!==undefined||f.readOnly)return;
+    f.dataset.ik='';
+    f.dataset.ikType=f.getAttribute('type')||'';
+    f.dataset.ikMode=f.getAttribute('inputmode')||'';
+    if(!native)apply(f);
+  }
+  function apply(f){
+    f.setAttribute('inputmode','none');
+    if(f.dataset.ikType==='number')f.type='text';       // a number box cannot hold "12." while it is being typed
+  }
+  function restore(f){
+    if(f.dataset.ikMode)f.setAttribute('inputmode',f.dataset.ikMode);else f.removeAttribute('inputmode');
+    if(f.dataset.ikType==='number')f.type='number';
+  }
+  const scan=()=>document.querySelectorAll(SEL).forEach(prep);
+  const mine=f=>f&&f.dataset&&f.dataset.ik!==undefined&&!f.disabled&&!f.readOnly;
+
+  const isNum=()=>el.dataset.ikMode==='numeric'||el.dataset.ikMode==='decimal'||el.dataset.ikType==='number';
+  const isSecret=()=>el.type==='password';
+  function capMode(){
+    const a=el.getAttribute('autocapitalize');
+    if(a==='off'||['password','email','url','search'].includes(el.type))return '';
+    return a==='words'||/name|venue/.test(el.id)?'words':'sentences';
+  }
+  function autoShift(){
+    if(manual)return;
+    const c=capMode(),b=el.value.slice(0,pos);
+    shift=c==='words'?/(^|\s)$/.test(b):c==='sentences'?/(^|[.!?]\s+|\n)$/.test(b):false;
+  }
+
+  /* Next box in the same card or window, for the Next key */
+  function nextField(){
+    const area=el.closest('.modal,.auth,.card,form');if(!area)return null;
+    const all=[...area.querySelectorAll(SEL)].filter(f=>mine(f)&&f.getClientRects().length);
+    return all[all.indexOf(el)+1]||null;
+  }
+  const goLabel=()=>el.tagName==='TEXTAREA'?'↵':nextField()?'Next':(el.getAttribute('enterkeyhint')==='go'||/^(a-pw|a-code)$/.test(el.id))?'Go':'Done';
+
+  const B=(k,label,cls,aria)=>'<button type="button" tabindex="-1" data-k="'+esc(k)+'"'+(cls?' class="'+cls+'"':'')+(aria?' aria-label="'+aria+'"':'')+'>'+esc(label==null?k:label)+'</button>';
+  const row=a=>'<div class="r">'+a.join('')+'</div>';
+  const chars=s=>[...s].map(c=>B(c));
+  function draw(){
+    const num=isNum();
+    box.classList.toggle('num',num);
+    let h='';
+    if(num){
+      const dec=el.dataset.ikMode==='decimal';
+      h=row(chars('123'))+row(chars('456'))+row(chars('789'))
+        +row([dec?B('.'):B('hide','Close','f'),B('0'),B('del','⌫','f','Delete')]);
+    }else{
+      if(mode==='abc'){
+        const t=s=>chars(shift?s.toUpperCase():s);
+        h=row(chars('1234567890'))+row(t('qwertyuiop'))+row(t('asdfghjkl'))
+          +row([B('shift','⇧','f w15'+(shift?' on':''),'Capital letters'),...t('zxcvbnm'),B('del','⌫','f w15','Delete')]);
+      }else if(mode==='sym'){
+        h=row(chars('1234567890'))+row(chars('-/:;()$&@"'))+row(chars('.,?!\'_#%*+'))
+          +row([B('more','=\\<','f w15','More symbols'),...chars('=^~`|'),B('del','⌫','f w15','Delete')]);
+      }else{
+        h=row(chars('1234567890'))+row(chars('[]{}<>\\'))+row(chars('€£¥•’“”…'))
+          +row([B('sym','?123','f w15'),...chars('.,?!'),B('del','⌫','f w15','Delete')]);
+      }
+      const mail=el.type==='email'||el.type==='url';
+      h+=row([B(mode==='abc'?'sym':'abc',mode==='abc'?'?123':'ABC','f w15'),
+        ...(mail?[B('@'),B('.'),B('.com','.com','w15')]:[B(',')]),
+        B(' ','space','w4'),...(mail?[]:[B('.')])]);
+    }
+    const pick=!num||el.dataset.ikMode!=='decimal';
+    h+=row([B('left','◀','f','Move left'),B('right','▶','f','Move right'),
+      ...(isSecret()?[B('eye',reveal?'Hide':'Show','f w15')]:[]),
+      ...(num&&!pick?[B('hide','Close','f w15')]:[]),
+      B('native','Phone keyboard','f w2'),B('go',goLabel(),'go w15')]);
+    keys.innerHTML=h;
+    preview();
+    size();
+  }
+  function preview(){
+    const v=el.value,show=isSecret()&&!reveal?'•'.repeat(v.length):v.replace(/\n/g,'↵');
+    pv.innerHTML=v?'<span class="pre"><span>'+esc(show.slice(0,pos))+'</span></span><span class="cur"></span><span>'+esc(show.slice(pos))+'</span>'
+      :'<span class="cur"></span><span class="ph">'+esc(el.placeholder||'')+'</span>';
+  }
+  function size(){document.body.style.setProperty('--ikh',box.offsetHeight+'px')}
+  function caret(){try{el.setSelectionRange(pos,pos)}catch(e){}}     // email boxes do not support a caret position
+
+  function open(f){
+    if(native||!mine(f))return;
+    if(el===f){let s=null;try{s=f.selectionStart}catch(e){}if(s!=null){pos=s;preview()}return}
+    commit();
+    el=f;mode='abc';manual=false;reveal=false;
+    let s=null;try{s=f.selectionStart}catch(e){}
+    pos=s==null||s===0?f.value.length:s;
+    autoShift();
+    box.classList.remove('hidden');document.body.classList.add('ik-open');
+    draw();caret();
+    setTimeout(()=>{if(el===f){f.style.scrollMarginBottom=box.offsetHeight+'px';f.scrollIntoView({block:'center'})}},60);
+  }
+  function commit(){if(el&&dirty){dirty=false;el.dispatchEvent(new Event('change',{bubbles:true}))}}
+  function close(){
+    if(!el)return;
+    const f=el;commit();el=null;
+    box.classList.add('hidden');document.body.classList.remove('ik-open');
+    if(document.activeElement===f)f.blur();
+  }
+  function changed(){
+    dirty=true;
+    el.dispatchEvent(new Event('input',{bubbles:true}));
+    caret();autoShift();draw();
+  }
+  function type(t){
+    let s=pos,e=pos;
+    try{if(el.selectionStart!=null&&el.selectionEnd>el.selectionStart){s=el.selectionStart;e=el.selectionEnd}}catch(x){}
+    const max=el.maxLength>0?el.maxLength:Infinity;
+    t=t.slice(0,Math.max(0,max-(el.value.length-(e-s))));
+    if(!t)return;
+    if(el.dataset.ikType==='number'&&t==='.'&&el.value.includes('.'))return;
+    el.value=el.value.slice(0,s)+t+el.value.slice(e);
+    pos=s+t.length;manual=false;changed();
+  }
+  function del(){
+    let s=pos,e=pos;
+    try{if(el.selectionStart!=null&&el.selectionEnd>el.selectionStart){s=el.selectionStart;e=el.selectionEnd}}catch(x){}
+    if(s===e){if(!s)return;s=e-([...el.value.slice(0,e)].pop()||'').length}
+    el.value=el.value.slice(0,s)+el.value.slice(e);
+    pos=s;manual=false;changed();
+  }
+  function go(){
+    const f=el;
+    if(f.tagName==='TEXTAREA')return type('\n');
+    const n=nextField();
+    if(n){n.focus();open(n);return}
+    close();
+    if(f.form){f.form.requestSubmit?f.form.requestSubmit():$('#t-btn').click();return}     // teacher sign-in
+    f.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})); // same as pressing Enter
+  }
+  function setNative(on){
+    const f=el;close();native=on;
+    try{localStorage.setItem(KEY,on?'1':'0')}catch(e){}
+    document.querySelectorAll('[data-ik]').forEach(on?restore:apply);
+    label();
+    toast(on?'Phone keyboard on. Tap the box again.':'App keyboard on. Tap a box to type.');
+  }
+  function press(k){
+    if(!el)return;
+    if(k==='del')return del();
+    if(k==='go')return go();
+    if(k==='hide')return close();
+    if(k==='native')return setNative(true);
+    if(k==='shift'){shift=!shift;manual=true}
+    else if(k==='abc'||k==='sym'||k==='more')mode=k;
+    else if(k==='eye')reveal=!reveal;
+    else if(k==='left'||k==='right'){pos=Math.max(0,Math.min(el.value.length,pos+(k==='left'?-1:1)));manual=false;caret();autoShift()}
+    else return type(k);
+    draw();
+  }
+
+  /* keys act on touch-down, and never take the cursor out of the box */
+  const stop=()=>{clearTimeout(rep);rep=0};
+  box.addEventListener('pointerdown',e=>{
+    e.preventDefault();stop();
+    const b=e.target.closest('button');if(!b)return;
+    const k=b.dataset.k;
+    if(k==='go'||k==='hide'||k==='native')return;   // these act on release, so the tap cannot land on what is underneath
+    press(k);
+    if(k==='del'){const again=()=>{if(el){del();rep=setTimeout(again,80)}};rep=setTimeout(again,450)}
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(ev=>box.addEventListener(ev,stop));
+  box.addEventListener('mousedown',e=>e.preventDefault());
+  box.addEventListener('click',e=>{
+    e.preventDefault();
+    const b=e.target.closest('button');if(b&&['go','hide','native'].includes(b.dataset.k))press(b.dataset.k);
+  });
+
+  document.addEventListener('focusin',e=>{if(e.target.matches&&e.target.matches(SEL)){prep(e.target);open(e.target)}});
+  /* Judge a tap by where the finger went down: a box near the bottom ends up under the keyboard as it opens, and a key
+     that has just been redrawn is no longer on the page by the time its click arrives. */
+  let down=null;
+  const judge=t=>!t||!t.closest?null:{skip:!!t.closest('#ik,.fmt,label,.ik-toggle'),field:t.matches(SEL)?t:null};
+  document.addEventListener('pointerdown',e=>{down=judge(e.target)},true);
+  document.addEventListener('click',e=>{
+    const d=down||judge(e.target);down=null;
+    if(!d||!e.isTrusted||d.skip)return;
+    if(d.field){prep(d.field);open(d.field)}else close();
+  },true);
+  /* close when the box is hidden or removed (tab change, sign-out, window closed); prepare boxes added later */
+  new MutationObserver(list=>{
+    if(list.some(m=>m.type==='childList'&&!box.contains(m.target)))scan();
+    if(el&&(!el.isConnected||!el.getClientRects().length))close();
+    if(el&&!box.contains(list[0].target))preview();
+  }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+  window.addEventListener('resize',()=>{if(el)size()});
+
+  /* on/off button on the two sign-in screens */
+  const toggles=['#t-auth .auth','#a-auth .auth'].map(s=>{
+    const b=document.createElement('button');b.type='button';b.className='btn o s ik-toggle';
+    b.onclick=()=>setNative(!native);$(s).appendChild(b);return b;
+  });
+  function label(){toggles.forEach(b=>b.textContent=native?'Use the app keyboard':'Use the phone keyboard')}
+  label();scan();
+})();
+</script>
 </body>
 </html>
